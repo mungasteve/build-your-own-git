@@ -1,19 +1,29 @@
 package main
 
 import (
+	"bytes"
+	"compress/zlib"
+	"crypto/sha1"
 	"fmt"
+	"io"
 	"os"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("usage: mygit <command>")
+		fmt.Println("usage: mini-git <command>")
 		os.Exit(1)
 	}
 
 	switch command := os.Args[1]; command {
 	case "init":
 		initCommand()
+	case "hash-object":
+		if len(os.Args) < 3 {
+			fmt.Println("usage: mini-git hash-object <file>")
+			os.Exit(1)
+		}
+		hashObjectCommand(os.Args[2])
 	default:
 		fmt.Printf("unknown command: %s\n", command)
 		os.Exit(1)
@@ -21,19 +31,49 @@ func main() {
 }
 
 func initCommand() {
-	dirs := []string{".git", ".git/objects", ".git/refs"}
+	dirs := []string{".mini-git", ".mini-git/objects", ".mini-git/refs"}
 	for _, dir := range dirs {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			fmt.Println("error creating directory:", err)
 			os.Exit(1)
 		}
 	}
+	fmt.Println("Initialized empty mini-git repository")
+}
 
-	headContent := []byte("ref: refs/heads/main\n")
-	if err := os.WriteFile(".git/HEAD", headContent, 0644); err != nil {
-		fmt.Println("error writing HEAD file:", err)
+func hashObjectCommand(filename string) {
+	content, err := os.ReadFile(filename)
+	if err != nil {
+		fmt.Println("error reading file:", err)
 		os.Exit(1)
 	}
 
-	fmt.Println("Initialized empty git repository")
+	header := fmt.Sprintf("blob %d\x00", len(content))
+	store := append([]byte(header), content...)
+
+	hash := sha1.Sum(store)
+	hashStr := fmt.Sprintf("%x", hash)
+
+	var compressed bytes.Buffer
+	w := zlib.NewWriter(&compressed)
+	w.Write(store)
+	w.Close()
+
+	dir := ".mini-git/objects/" + hashStr[:2]
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		fmt.Println("error creating object dir:", err)
+		os.Exit(1)
+	}
+
+	objPath := dir + "/" + hashStr[2:]
+	objFile, err := os.Create(objPath)
+	if err != nil {
+		fmt.Println("error creating object file:", err)
+		os.Exit(1)
+	}
+	defer objFile.Close()
+
+	io.Copy(objFile, &compressed)
+
+	fmt.Println(hashStr)
 }
