@@ -24,6 +24,12 @@ func main() {
 			os.Exit(1)
 		}
 		hashObjectCommand(os.Args[2])
+	case "cat-file":
+		if len(os.Args) < 3 {
+			fmt.Println("usage: mini-git cat-file <hash>")
+			os.Exit(1)
+		}
+		catFileCommand(os.Args[2])
 	default:
 		fmt.Printf("unknown command: %s\n", command)
 		os.Exit(1)
@@ -76,4 +82,30 @@ func hashObjectCommand(filename string) {
 	io.Copy(objFile, &compressed)
 
 	fmt.Println(hashStr)
+}
+
+func catFileCommand(hash string) {
+	path := ".mini-git/objects/" + hash[:2] + "/" + hash[2:]
+	file, err := os.Open(path)
+	if err != nil {
+		fmt.Println("error: object not found:", err)
+		os.Exit(1)
+	}
+	defer file.Close()
+
+	r, err := zlib.NewReader(file)
+	if err != nil {
+		fmt.Println("error decompressing object:", err)
+		os.Exit(1)
+	}
+	defer r.Close()
+
+	content, err := io.ReadAll(r)
+	if err != nil {
+		fmt.Println("error reading object:", err)
+		os.Exit(1)
+	}
+
+	nullIndex := bytes.IndexByte(content, 0)
+	fmt.Print(string(content[nullIndex+1:]))
 }
