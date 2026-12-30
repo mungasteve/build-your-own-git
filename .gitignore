@@ -1,0 +1,12 @@
+# Compiled binaries
+main
+build-your-own-git
+*.exe
+*.out
+
+# Test scratch files
+test.txt
+
+# OS
+.DS_Store
+Thumbs.db
